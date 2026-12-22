@@ -1,0 +1,42 @@
+[
+  {
+    "event_id": "evt_01",
+    "customer_id": "org_01",
+    "message": "Checkout keeps failing.",
+    "impact": "limited",
+    "product_area": "checkout",
+    "error_code": "PAYMENT_FAILED"
+  },
+  {
+    "event_id": "evt_01",
+    "customer_id": "org_01",
+    "message": "Checkout keeps failing.",
+    "impact": "limited",
+    "product_area": "checkout",
+    "error_code": "PAYMENT_FAILED"
+  },
+  {
+    "event_id": "evt_02",
+    "customer_id": "org_02",
+    "message": "My payment did not go through.",
+    "impact": "limited",
+    "product_area": "checkout",
+    "error_code": "PAYMENT_FAILED"
+  },
+  {
+    "event_id": "evt_03",
+    "customer_id": "org_03",
+    "message": "I can’t complete my purchase.",
+    "impact": "limited",
+    "product_area": "checkout",
+    "error_code": "PAYMENT_FAILED"
+  },
+  {
+    "event_id": "evt_04",
+    "customer_id": "org_04",
+    "message": "My card was declined.",
+    "impact": "limited",
+    "product_area": "checkout",
+    "error_code": "PAYMENT_FAILED"
+  }
+]

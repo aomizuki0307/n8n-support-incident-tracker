@@ -1,0 +1,4 @@
+Support Incident Tracker Free 1.0
+Copyright 2026 Workflow Field Notes.
+
+You may use and adapt this workflow and accompanying materials in your own personal and business projects. You may share a link to the original release. Do not resell this package or publish it as your own. These terms do not restrict the permissions granted to the n8n template platform under its applicable terms. Third-party services have their own terms. Provided as is to the extent permitted by law.
