@@ -14,6 +14,8 @@ Free includes reminders for unacknowledged tickets and a daily summary. You can 
 
 If your team tracks fixes in GitHub, Pro opens one issue per new incident and posts updated customer counts on that issue. When engineering closes it, an hourly check queues a Discord reminder for support to follow up. Your team decides when to resolve each ticket.
 
+[Watch the Pro demo on YouTube (1:28)](https://www.youtube.com/watch?v=qTDdUu3SEvU)
+
 Pro includes the full workflow and a guide to upgrading from Free. A one-time payment of US$15 covers internal use by one organization.
 
 **[Get Support Incident Tracker Pro on Gumroad](https://yamaguchi346.gumroad.com/l/support-incident-tracker-pro)** · 14-day money-back guarantee
