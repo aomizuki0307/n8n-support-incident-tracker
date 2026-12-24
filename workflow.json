@@ -16,7 +16,7 @@
       "name": "Create support tables",
       "id": "06f87851-bb18-f301-85a1-73834a79156c",
       "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.9,
+      "typeVersion": 2.8,
       "position": [
         260,
         -470
@@ -137,16 +137,16 @@
       "name": "Recover and summarize",
       "id": "9af96130-f2cf-bf7e-89ec-b6db2a666f37",
       "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.9,
+      "typeVersion": 2.8,
       "position": [
         780,
         -250
       ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT wfn.maintain($1::jsonb) AS completed",
+        "query": "SELECT wfn.maintain(convert_from(decode($1, 'base64'), 'UTF8')::jsonb) AS completed",
         "options": {
-          "queryReplacement": "={{ [JSON.stringify($json)] }}",
+          "queryReplacement": "={{ [JSON.stringify($json).base64Encode()] }}",
           "queryBatching": "independently"
         }
       }
@@ -219,16 +219,16 @@
       "name": "Store once and group",
       "id": "444254af-1f8b-36f4-c123-62116bd1e557",
       "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.9,
+      "typeVersion": 2.8,
       "position": [
         1250,
         90
       ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT wfn.accept($1::jsonb) AS result",
+        "query": "SELECT wfn.accept(convert_from(decode($1, 'base64'), 'UTF8')::jsonb) AS result",
         "options": {
-          "queryReplacement": "={{ [JSON.stringify($json)] }}",
+          "queryReplacement": "={{ [JSON.stringify($json).base64Encode()] }}",
           "queryBatching": "independently"
         }
       },
@@ -392,16 +392,16 @@
       "name": "Save priority",
       "id": "817d8c71-4779-b9fd-40f1-f34b479ba6d7",
       "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.9,
+      "typeVersion": 2.8,
       "position": [
         2920,
         130
       ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT wfn.finish($1::jsonb) AS classified",
+        "query": "SELECT wfn.finish(convert_from(decode($1, 'base64'), 'UTF8')::jsonb) AS classified",
         "options": {
-          "queryReplacement": "={{ [JSON.stringify($json)] }}",
+          "queryReplacement": "={{ [JSON.stringify($json).base64Encode()] }}",
           "queryBatching": "independently"
         }
       }
@@ -410,7 +410,7 @@
       "name": "Claim pending work",
       "id": "f1f596f7-0900-8b4c-a855-ae50461038de",
       "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.9,
+      "typeVersion": 2.8,
       "position": [
         3170,
         -130
@@ -457,16 +457,16 @@
       "name": "Record delivery",
       "id": "c6539e68-9eac-4f1a-4c7d-0cd47cf1cac0",
       "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.9,
+      "typeVersion": 2.8,
       "position": [
         3970,
         -130
       ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT wfn.complete($1::jsonb) AS delivery",
+        "query": "SELECT wfn.complete(convert_from(decode($1, 'base64'), 'UTF8')::jsonb) AS delivery",
         "options": {
-          "queryReplacement": "={{ [JSON.stringify($json)] }}",
+          "queryReplacement": "={{ [JSON.stringify($json).base64Encode()] }}",
           "queryBatching": "independently"
         }
       }

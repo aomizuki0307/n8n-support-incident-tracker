@@ -1,11 +1,13 @@
 # Support Incident Tracker
-Workflow Field Notes · v1.0.1 · Free
+Workflow Field Notes · v1.0.2 · Free
 
 **Which part of your app is failing for more than one customer?** Send reports from your backend. The third customer with the same error in a rolling quarter-hour raises one possible incident. A retry never counts as another customer. A human still decides whether there is an outage.
 
 ## Install
 
-For a new installation, use a dedicated empty PostgreSQL 16 database, an n8n instance that can reach it and a Discord webhook in a **private test channel**. This package targets n8n 2.50.9 on a self-hosted instance. We haven’t tested n8n Cloud or hosted Supabase. No community nodes are required. A normal Postgres connection to a Supabase database is an option to test separately. No Supabase service key is needed.
+For a new installation, use a dedicated empty PostgreSQL 16 database, an n8n instance that can reach it and a Discord webhook in a **private test channel**. We tested self-hosted n8n 2.50.9, 3.0.0 and 3.7.5 with PostgreSQL 16. We haven’t tested n8n Cloud or hosted Supabase. No community nodes are required. A normal Postgres connection to a Supabase database is an option to test separately. No Supabase service key is needed.
+
+**Updating the same edition from v1.0.0 or v1.0.1?** This release fixes a setup error on n8n 3.0.0. Keep the six Postgres nodes at version 2.8. If your database is already set up, skip initialization. Pause intake, let pending runs finish and back up the workflow and database. Import the new workflow as an unpublished copy. Restore your settings and credentials, then unpublish the old copy before publishing the new one. Keep the same database and webhook paths. Resume intake after checking both URLs.
 
 The sample sender replaces your backend for this test. For live intake, your server must send a POST for each report with stable event and customer IDs. The workflow does not read email or pull tickets from an inbox.
 
