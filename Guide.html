@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Setup guide · Support Incident Tracker Free</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f8f4;color:#193332;font:17px/1.62 "Segoe UI",Arial,sans-serif}
+header{background:#153733;color:#f3f9f3}header div,main{width:min(1130px,91%);margin:auto}
+header div{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;padding:19px 0}
+header a{color:#bffaac}header span{margin-left:auto;font:bold 13px/1.5 Consolas,monospace;letter-spacing:.04em}
+main{display:grid;grid-template-columns:218px minmax(0,1fr);gap:clamp(22px,5vw,68px);padding:36px 0 70px}
+nav{align-self:start;position:sticky;top:15px;max-height:94vh;overflow:auto;padding:6px}
+nav b{display:block;color:#41615d;letter-spacing:.1em;text-transform:uppercase;font-size:12px;margin:0 0 9px}
+nav a{display:block;padding:7px 0;font-size:15px;line-height:1.35;text-decoration:none;border-bottom:1px solid #d4e2de}
+a{color:#00645d;text-underline-offset:3px;font-weight:600}a:hover{text-decoration:underline;text-decoration-thickness:2px}
+:focus-visible{outline:3px solid #ce5916;outline-offset:3px}
+article{max-width:780px;min-width:0;overflow-wrap:anywhere}h1,h2{line-height:1.16;letter-spacing:-.03em}
+h1{font-size:clamp(32px,4vw,45px);margin:0 0 12px}h2{font-size:clamp(23px,3vw,29px);border-top:1px solid #c5d7d1;padding-top:20px;margin:34px 0 12px;scroll-margin-top:12px}
+h2:target{border-top:3px solid #08766b;color:#00645d}p{margin:0 0 16px}ol,ul{padding-left:1.55em}
+li{margin:10px 0;padding-left:5px}li::marker{font-weight:700;color:#00645d}
+code{font: .89em/1.55 Consolas,monospace;background:#e0eeea;padding:.08em .26em;border-radius:3px}
+pre{background:#10252a;color:#d2faed;border-radius:8px;padding:17px;white-space:pre-wrap;overflow-wrap:anywhere}
+pre code{background:none;padding:0}table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.94em;background:white}
+th,td{border:1px solid #bdd1ca;padding:10px 12px;text-align:left;vertical-align:top}th{background:#dfede7}th:first-child{width:34%}
+footer{margin-top:32px;border-top:1px solid #bfd2ca;padding:18px 0}
+@media(max-width:800px){main{display:block;padding:16px 0 42px}nav{position:static;max-height:none;margin-bottom:20px;padding:0}nav a{display:inline-block;margin-right:15px;font-size:14px}
+header span{margin-left:0}body{font-size:16px}th,td{padding:7px}pre{padding:12px}}
+@media print{nav,header,footer{display:none}body{font-size:11pt;background:white}main{width:100%;display:block}pre{color:#142c2c;background:white;border:1px solid}tr,pre{break-inside:avoid}h2{break-after:avoid}}
+</style>
+</head>
+<body>
+<header id="top"><div><a href="index.html">← Back to Free setup</a>
+
+<span>WORKFLOW FIELD NOTES · FREE</span></div></header>
+<main><nav aria-label="On this page"><b>Setup guide</b><a href="#install">Install</a>
+<a href="#database-access">Database access</a>
+<a href="#connect-credentials">Connect credentials</a>
+<a href="#first-run">First run</a>
+<a href="#work-the-queue">Work the queue</a>
+<a href="#tune-detection">Tune detection</a>
+<a href="#recovery">Recovery</a></nav>
+<article><h1>Support Incident Tracker</h1>
+<p>Workflow Field Notes · v1.0.1 · Free</p>
+<p><strong>Which part of your app is failing for more than one customer?</strong> Send reports from your backend. The third customer with the same error in a rolling quarter-hour raises one possible incident. A retry never counts as another customer. A human still decides whether there is an outage.</p>
+<h2 id="install">Install</h2>
+<p>For a new installation, use a dedicated empty PostgreSQL 16 database, an n8n instance that can reach it and a Discord webhook in a <strong>private test channel</strong>. This package targets n8n 2.50.9 on a self-hosted instance. We haven’t tested n8n Cloud or hosted Supabase. No community nodes are required. A normal Postgres connection to a Supabase database is an option to test separately. No Supabase service key is needed.</p>
+<p>The sample sender replaces your backend for this test. For live intake, your server must send a POST for each report with stable event and customer IDs. The workflow does not read email or pull tickets from an inbox.</p>
+<ol>
+<li>In n8n, create a workflow, select <strong>Import from File</strong> and choose <code>workflow.json</code>. Leave it unpublished. Use one tracker per database and one active copy per pair of webhook paths.</li>
+<li>Inspect <a href="setup.sql">setup.sql</a>. Run it as the database owner in a SQL client, or use <strong>Initialize manually → Create support tables</strong> with a separate setup credential. Both contain the same SQL. Setup creates a private schema called <code>wfn</code>. Never run unreviewed SQL on an existing production schema.</li>
+</ol>
+<h2 id="database-access">Database access</h2>
+<p>The <strong>setup owner</strong> is the database account that created the <code>wfn</code> schema. The <strong>runtime account</strong> is the limited login n8n uses for everyday queries.</p>
+<ol start="3">
+<li>Ask your administrator to create a dedicated login named <code>support_worker</code> with a unique password and connection access if it doesn’t exist yet. As the setup owner, run the grants below. Do not use an owner or a public API role at runtime.</li>
+</ol>
+<pre><code class="language-sql">GRANT USAGE ON SCHEMA wfn TO support_worker;
+GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA wfn TO support_worker;
+GRANT USAGE ON ALL SEQUENCES IN SCHEMA wfn TO support_worker;
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA wfn TO support_worker;
+</code></pre>
+<h2 id="connect-credentials">Connect credentials</h2>
+<ol start="4">
+<li>Attach one <strong>Postgres</strong> credential for this login to all remaining Postgres nodes. Use TLS with certificate verification for remote connections. Remove setup access after initialization. If you ran the SQL separately, assign the runtime credential to the setup node and leave the manual trigger alone.</li>
+<li><strong>Header Auth</strong> checks a secret sent with each webhook request. Create two separate Header Auth credentials. In each one, set <strong>Name</strong> to <code>X-Support-Key</code> and use a different high-entropy secret for <strong>Value</strong>. Assign the intake credential to <strong>Receive report</strong> and the staff credential to <strong>Update status</strong>. Only your authenticated backend supplies IDs. Never expose a shared key in a browser. Protect production URLs with TLS and upstream rate limits.</li>
+<li>Assign a <strong>Discord Webhook</strong> credential to <strong>Notify Discord</strong>. Keep <strong>Wait</strong> on so the receiver must return a message ID. Check the channel before sending. Messages contain controlled identifiers, not raw ticket text. Keep personal information out of product areas and error codes.</li>
+<li>Keep AI off for the first test. Review <strong>Settings</strong> and publish in your own instance. Copy the two <strong>Production URLs</strong> from the webhook nodes. The test URL listens temporarily and is unsuitable for the example sequence.</li>
+</ol>
+<h2 id="first-run">First run</h2>
+<p><strong>Use an empty, private test database for the five samples.</strong> They send real messages to the Discord channel you connect. Never run the sample sender against live data.</p>
+<p>For the example sender, set <code>INTAKE_URL</code> to the production URL of <strong>Receive report</strong> and <code>INTAKE_KEY</code> to its header value in a private terminal. The staff-only example below uses <code>STATUS_URL</code> for <strong>Update status</strong> and <code>STATUS_KEY</code> for its separate header value. Keep keys out of shell history, repositories and screenshots. The optional script uses Node 22 or newer. Run it from the extracted folder against a private sandbox.</p>
+<pre><code class="language-sh">node send-examples.mjs
+</code></pre>
+<p>Alternatively, send the five objects in <a href="example-events.json">example-events.json</a> in order, one POST per object. This curl command sends just the first object. Choose one method for the test. The URL ends in <code>/webhook/support/tickets</code> by default.</p>
+<pre><code class="language-sh">curl -i &quot;$INTAKE_URL&quot; -H &quot;X-Support-Key: $INTAKE_KEY&quot; -H &quot;Content-Type: application/json&quot; \
+  -d '{&quot;event_id&quot;:&quot;evt_01&quot;,&quot;customer_id&quot;:&quot;org_01&quot;,&quot;message&quot;:&quot;Checkout keeps failing.&quot;,&quot;impact&quot;:&quot;limited&quot;,&quot;product_area&quot;:&quot;checkout&quot;,&quot;error_code&quot;:&quot;PAYMENT_FAILED&quot;}'
+</code></pre>
+<p>The five requests create <strong>four tickets and one incident</strong> with the default settings. The second repeats the first exactly. Expect 202, 200, 202, 202, 202 on an empty database. Look for one incident after the third <strong>different</strong> customer. Earlier urgent tickets may also produce individual alerts. The final new customer joins the incident. Retrying the same file reuses tickets.</p>
+<ul>
+<li>Required fields are <code>event_id</code>, <code>customer_id</code> and a nonblank <code>message</code> up to 5,000 UTF-16 code units. Supply an opaque, stable account reference. Each genuine event needs a unique ID across all senders.</li>
+<li>IDs, optional <code>product_area</code> and optional <code>error_code</code> accept 1–100 ASCII letters, digits, dots, underscores, colons or hyphens. Impact is optional and accepts <code>none</code>, <code>limited</code> or <code>blocked</code>. Additional fields are discarded.</li>
+<li>A 202 means the report was saved. A duplicate gets 200. Inspect 400 for validation, 401/403 for credentials, 409 for a reused ID with different accepted data. Retry a 503 or an uncertain response using the original event ID and body. Check the database connection and grants first.</li>
+</ul>
+<h2 id="work-the-queue">Work the queue</h2>
+<pre><code class="language-sql">SELECT * FROM wfn.inbox;
+SELECT * FROM wfn.incidents ORDER BY started DESC;
+SELECT * FROM wfn.history ORDER BY at_time DESC;
+</code></pre>
+<p>Use your staff credential with the actual ID from intake. The endpoint ends in <code>/webhook/support/status</code>.</p>
+<pre><code class="language-sh">curl -i &quot;$STATUS_URL&quot; -H &quot;X-Support-Key: $STATUS_KEY&quot; -H &quot;Content-Type: application/json&quot; \
+  -d '{&quot;ticket_id&quot;:1,&quot;status&quot;:&quot;Acknowledged&quot;}'
+</code></pre>
+<p>Repeat with <code>Resolved</code> after recovery. Open tickets can go straight to Resolved. Repeating a state is safe. Unknown IDs get 404 and a resolved ticket cannot be reopened. Acknowledgment stops pending reminders. An already dispatched notification can still arrive. No customer replies are sent.</p>
+<h2 id="tune-detection">Tune detection</h2>
+<ul>
+<li>In Settings, use positive integers for <code>customers</code>, <code>window_minutes</code>, <code>quiet_minutes</code>, <code>urgent_hours</code>, and <code>normal_hours</code>. Start at 3, 15, 60, 1, 24. Keep quiet time at least as long as the detection window. Digest hour is 0–23 UTC, default 8.</li>
+<li>A product area plus a stable error code is the strongest signal. Without a code the included English rules recognize a narrow set of payment, sign-in and export timeout symptoms. Unknown text stays separate. Different codes, product areas, or coded versus uncoded events remain separate. Generic codes can over-group unrelated faults. Prefer precise codes and test examples from your product.</li>
+<li>New reports matching an active incident extend it. Quiet time ends grouping without resolving customer tickets. A one-time reminder is due after 1 hour for Critical/High and 24 for other Open tickets, checked hourly. The first digest covers the installation date and is due the following day. Counts cover the prior UTC day, except open tickets, which are counted at preparation time.</li>
+<li>Optional AI requires a private Ollama endpoint reachable from the n8n server. Set <code>ai_enabled</code> to true and configure <code>model</code> and <code>ollama_url</code>. Loopback means the n8n host or container. Do not expose your local model to the public internet. Enabling AI sends message and impact to that endpoint. Slow starts, bad JSON or network errors use rules. Blocked reports stay Critical. AI output never decides which reports share an incident.</li>
+<li>The database stores raw messages. Define access, encryption, backup and retention rules for your own organization. The export requests no execution payload storage. Verify your instance settings and log policies before accepting customer information.</li>
+</ul>
+<h2 id="recovery">Recovery</h2>
+<p>A saved report that remains pending for five minutes gets its stored rules applied on the next hourly run. Normal delivery claims up to 25 jobs per execution. Check backlog after downtime.</p>
+<pre><code class="language-sql">SELECT id, action, dedupe, state, attempts, claimed, receipt
+FROM wfn.jobs WHERE state &lt;&gt; 'sent' ORDER BY id;
+</code></pre>
+<p>Review rows can mean an ambiguous remote write, an invalid credential, or an exhausted retry budget. Check the destination before requeueing. Never re-send a confirmed write. For a verified missing delivery, replace 123 with the inspected job ID and run as the operator.</p>
+<pre><code class="language-sql">UPDATE wfn.jobs SET state='queued',available=now(),attempts=0
+WHERE id=123 AND state='review';
+</code></pre>
+<p>After a restart a stale in-flight job moves to review. Transient, recognized failures use bounded retries. When a remote service loses the response, single delivery cannot be guaranteed. Back up the database before changing versions. To roll back, unpublish this workflow and restore the prior export and its matching database backup. Do not drop a populated schema.</p>
+
+<footer><a href="#top">Back to top</a> · <a href="index.html">Return to setup</a></footer></article></main>
+</body></html>

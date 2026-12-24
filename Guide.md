@@ -1,15 +1,22 @@
 # Support Incident Tracker
-Workflow Field Notes · v1.0 · Free
+Workflow Field Notes · v1.0.1 · Free
 
 **Which part of your app is failing for more than one customer?** Send reports from your backend. The third customer with the same error in a rolling quarter-hour raises one possible incident. A retry never counts as another customer. A human still decides whether there is an outage.
 
 ## Install
 
-Use a dedicated empty PostgreSQL 16 database, an n8n instance that can reach it and a Discord webhook in a **private test channel**. This package targets n8n 2.50.9 on a self-hosted instance. No community nodes. A normal Postgres connection to a Supabase database is an option to test separately. No Supabase service key is needed.
+For a new installation, use a dedicated empty PostgreSQL 16 database, an n8n instance that can reach it and a Discord webhook in a **private test channel**. This package targets n8n 2.50.9 on a self-hosted instance. We haven’t tested n8n Cloud or hosted Supabase. No community nodes are required. A normal Postgres connection to a Supabase database is an option to test separately. No Supabase service key is needed.
+
+The sample sender replaces your backend for this test. For live intake, your server must send a POST for each report with stable event and customer IDs. The workflow does not read email or pull tickets from an inbox.
 
 1. In n8n, create a workflow, select **Import from File** and choose `workflow.json`. Leave it unpublished. Use one tracker per database and one active copy per pair of webhook paths.
-2. Inspect `setup.sql`. Run it as the database owner in a SQL client, or use **Initialize manually → Create support tables** with a separate setup credential. Both contain the same SQL. Setup creates a private schema called `wfn`. Never run unreviewed SQL on an existing production schema.
-3. Have your database administrator create a dedicated login named `support_worker` with a unique password and connection access. As the setup owner, run the grants below. Do not use an owner or a public API role at runtime.
+2. Inspect [setup.sql](setup.sql). Run it as the database owner in a SQL client, or use **Initialize manually → Create support tables** with a separate setup credential. Both contain the same SQL. Setup creates a private schema called `wfn`. Never run unreviewed SQL on an existing production schema.
+
+## Database access
+
+The **setup owner** is the database account that created the `wfn` schema. The **runtime account** is the limited login n8n uses for everyday queries.
+
+3. Ask your administrator to create a dedicated login named `support_worker` with a unique password and connection access if it doesn’t exist yet. As the setup owner, run the grants below. Do not use an owner or a public API role at runtime.
 
 ```sql
 GRANT USAGE ON SCHEMA wfn TO support_worker;
@@ -18,12 +25,16 @@ GRANT USAGE ON ALL SEQUENCES IN SCHEMA wfn TO support_worker;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA wfn TO support_worker;
 ```
 
+## Connect credentials
+
 4. Attach one **Postgres** credential for this login to all remaining Postgres nodes. Use TLS with certificate verification for remote connections. Remove setup access after initialization. If you ran the SQL separately, assign the runtime credential to the setup node and leave the manual trigger alone.
-5. Create two separate **Header Auth** credentials, each named with the header `X-Support-Key` and a different high-entropy value. Assign the intake credential to **Receive report** and the staff credential to **Update status**. Only your authenticated backend supplies IDs. Never expose a shared key in a browser. Protect production URLs with TLS and upstream rate limits.
+5. **Header Auth** checks a secret sent with each webhook request. Create two separate Header Auth credentials. In each one, set **Name** to `X-Support-Key` and use a different high-entropy secret for **Value**. Assign the intake credential to **Receive report** and the staff credential to **Update status**. Only your authenticated backend supplies IDs. Never expose a shared key in a browser. Protect production URLs with TLS and upstream rate limits.
 6. Assign a **Discord Webhook** credential to **Notify Discord**. Keep **Wait** on so the receiver must return a message ID. Check the channel before sending. Messages contain controlled identifiers, not raw ticket text. Keep personal information out of product areas and error codes.
 7. Keep AI off for the first test. Review **Settings** and publish in your own instance. Copy the two **Production URLs** from the webhook nodes. The test URL listens temporarily and is unsuitable for the example sequence.
 
 ## First run
+
+**Use an empty, private test database for the five samples.** They send real messages to the Discord channel you connect. Never run the sample sender against live data.
 
 For the example sender, set `INTAKE_URL` to the production URL of **Receive report** and `INTAKE_KEY` to its header value in a private terminal. The staff-only example below uses `STATUS_URL` for **Update status** and `STATUS_KEY` for its separate header value. Keep keys out of shell history, repositories and screenshots. The optional script uses Node 22 or newer. Run it from the extracted folder against a private sandbox.
 
@@ -31,14 +42,14 @@ For the example sender, set `INTAKE_URL` to the production URL of **Receive repo
 node send-examples.mjs
 ```
 
-Or send one POST with curl. The URL ends in `/webhook/support/tickets` by default.
+Alternatively, send the five objects in [example-events.json](example-events.json) in order, one POST per object. This curl command sends just the first object. Choose one method for the test. The URL ends in `/webhook/support/tickets` by default.
 
 ```sh
 curl -i "$INTAKE_URL" -H "X-Support-Key: $INTAKE_KEY" -H "Content-Type: application/json" \
   -d '{"event_id":"evt_01","customer_id":"org_01","message":"Checkout keeps failing.","impact":"limited","product_area":"checkout","error_code":"PAYMENT_FAILED"}'
 ```
 
-The sample file has five requests. The second repeats the first exactly. Expect 202, 200, 202, 202, 202 on an empty database. Look for one incident after the third **different** customer. Earlier urgent tickets may also produce individual alerts. The final new customer joins the incident. Retrying the same file reuses tickets.
+The five requests create **four tickets and one incident** with the default settings. The second repeats the first exactly. Expect 202, 200, 202, 202, 202 on an empty database. Look for one incident after the third **different** customer. Earlier urgent tickets may also produce individual alerts. The final new customer joins the incident. Retrying the same file reuses tickets.
 
 - Required fields are `event_id`, `customer_id` and a nonblank `message` up to 5,000 UTF-16 code units. Supply an opaque, stable account reference. Each genuine event needs a unique ID across all senders.
 - IDs, optional `product_area` and optional `error_code` accept 1–100 ASCII letters, digits, dots, underscores, colons or hyphens. Impact is optional and accepts `none`, `limited` or `blocked`. Additional fields are discarded.
