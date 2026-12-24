@@ -37,24 +37,32 @@ header span{margin-left:0}body{font-size:16px}th,td{padding:7px}pre{padding:12px
 <a href="#database-access">Database access</a>
 <a href="#connect-credentials">Connect credentials</a>
 <a href="#first-run">First run</a>
+<a href="#update-the-same-edition">Update the same edition</a>
 <a href="#work-the-queue">Work the queue</a>
 <a href="#tune-detection">Tune detection</a>
 <a href="#recovery">Recovery</a></nav>
 <article><h1>Support Incident Tracker</h1>
-<p>Workflow Field Notes · v1.0.2 · Free</p>
+<p>Workflow Field Notes · v1.0.3 · Free</p>
 <p><strong>Which part of your app is failing for more than one customer?</strong> Send reports from your backend. The third customer with the same error in a rolling quarter-hour raises one possible incident. A retry never counts as another customer. A human still decides whether there is an outage.</p>
 <h2 id="install">Install</h2>
-<p>For a new installation, use a dedicated empty PostgreSQL 16 database, an n8n instance that can reach it and a Discord webhook in a <strong>private test channel</strong>. We tested self-hosted n8n 2.50.9, 3.0.0 and 3.7.5 with PostgreSQL 16. We haven’t tested n8n Cloud or hosted Supabase. No community nodes are required. A normal Postgres connection to a Supabase database is an option to test separately. No Supabase service key is needed.</p>
-<p><strong>Updating the same edition from v1.0.0 or v1.0.1?</strong> This release fixes a setup error on n8n 3.0.0. Keep the six Postgres nodes at version 2.8. If your database is already set up, skip initialization. Pause intake, let pending runs finish and back up the workflow and database. Import the new workflow as an unpublished copy. Restore your settings and credentials, then unpublish the old copy before publishing the new one. Keep the same database and webhook paths. Resume intake after checking both URLs.</p>
-<p>The sample sender replaces your backend for this test. For live intake, your server must send a POST for each report with stable event and customer IDs. The workflow does not read email or pull tickets from an inbox.</p>
+<p><strong>Steps 1–2 of 7 · You and your database administrator</strong></p>
+<p>Already using this edition? <a href="#update-the-same-edition">Go to the update steps</a>.</p>
+<p>“You” means the person setting up n8n. If you also administer the database, you can do both parts.</p>
+<ul>
+<li><strong>You</strong> need self-hosted n8n, a webhook for a private Discord test channel and either Node.js 22 or later or curl. The sample sender stands in for your backend.</li>
+<li><strong>Your database administrator</strong> provides an empty PostgreSQL 16 database that n8n can reach and a separate login for everyday use.</li>
+<li><strong>Your developer</strong> connects your backend before you go live. It must send one authenticated POST per report with stable event and customer IDs. This workflow doesn’t monitor an inbox.</li>
+</ul>
+<p>We tested self-hosted n8n 2.50.9, 3.0.0 and 3.7.5 with PostgreSQL 16. No community nodes are required. We haven’t tested n8n Cloud or hosted Supabase. If you test a Postgres connection to Supabase separately, you won’t need a Supabase service key.</p>
 <ol>
-<li>In n8n, create a workflow, select <strong>Import from File</strong> and choose <code>workflow.json</code>. Leave it unpublished. Use one tracker per database and one active copy per pair of webhook paths.</li>
-<li>Inspect <a href="setup.sql">setup.sql</a>. Run it as the database owner in a SQL client, or use <strong>Initialize manually → Create support tables</strong> with a separate setup credential. Both contain the same SQL. Setup creates a private schema called <code>wfn</code>. Never run unreviewed SQL on an existing production schema.</li>
+<li><strong>You</strong> · In n8n, create a workflow, select <strong>Import from File</strong> and choose <code>workflow.json</code>. Leave it unpublished. Use one tracker per database and one active copy per pair of webhook paths.</li>
+<li><strong>Database administrator</strong> · Inspect <a href="setup.sql">setup.sql</a>. Run it as the database owner in a SQL client, or use <strong>Initialize manually → Create support tables</strong> with a separate setup credential. Both contain the same SQL. Setup creates a private schema called <code>wfn</code>. Never run unreviewed SQL on an existing production schema.</li>
 </ol>
 <h2 id="database-access">Database access</h2>
+<p><strong>Step 3 of 7 · Database administrator</strong></p>
 <p>The <strong>setup owner</strong> is the database account that created the <code>wfn</code> schema. The <strong>runtime account</strong> is the limited login n8n uses for everyday queries.</p>
 <ol start="3">
-<li>Ask your administrator to create a dedicated login named <code>support_worker</code> with a unique password and connection access if it doesn’t exist yet. As the setup owner, run the grants below. Do not use an owner or a public API role at runtime.</li>
+<li>Create a dedicated login named <code>support_worker</code> with a unique password and connection access if it doesn’t exist yet. As the setup owner, run the grants below. Do not use an owner or a public API role at runtime.</li>
 </ol>
 <pre><code class="language-sql">GRANT USAGE ON SCHEMA wfn TO support_worker;
 GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA wfn TO support_worker;
@@ -62,8 +70,9 @@ GRANT USAGE ON ALL SEQUENCES IN SCHEMA wfn TO support_worker;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA wfn TO support_worker;
 </code></pre>
 <h2 id="connect-credentials">Connect credentials</h2>
+<p><strong>Steps 4–7 of 7 · You (in n8n)</strong></p>
 <ol start="4">
-<li>Attach one <strong>Postgres</strong> credential for this login to all remaining Postgres nodes. Use TLS with certificate verification for remote connections. Remove setup access after initialization. If you ran the SQL separately, assign the runtime credential to the setup node and leave the manual trigger alone.</li>
+<li>Attach one <strong>Postgres</strong> credential for the <a href="#database-access">runtime login</a> to all remaining Postgres nodes. Use TLS with certificate verification for remote connections. Remove setup access after initialization. If you ran the SQL separately, assign the runtime credential to the setup node and leave the manual trigger alone.</li>
 <li><strong>Header Auth</strong> checks a secret sent with each webhook request. Create two separate Header Auth credentials. In each one, set <strong>Name</strong> to <code>X-Support-Key</code> and use a different high-entropy secret for <strong>Value</strong>. Assign the intake credential to <strong>Receive report</strong> and the staff credential to <strong>Update status</strong>. Only your authenticated backend supplies IDs. Never expose a shared key in a browser. Protect production URLs with TLS and upstream rate limits.</li>
 <li>Assign a <strong>Discord Webhook</strong> credential to <strong>Notify Discord</strong>. Keep <strong>Wait</strong> on so the receiver must return a message ID. Check the channel before sending. Messages contain controlled identifiers, not raw ticket text. Keep personal information out of product areas and error codes.</li>
 <li>Keep AI off for the first test. Review <strong>Settings</strong> and publish in your own instance. Copy the two <strong>Production URLs</strong> from the webhook nodes. The test URL listens temporarily and is unsuitable for the example sequence.</li>
@@ -83,6 +92,15 @@ GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA wfn TO support_worker;
 <li>IDs, optional <code>product_area</code> and optional <code>error_code</code> accept 1–100 ASCII letters, digits, dots, underscores, colons or hyphens. Impact is optional and accepts <code>none</code>, <code>limited</code> or <code>blocked</code>. Additional fields are discarded.</li>
 <li>A 202 means the report was saved. A duplicate gets 200. Inspect 400 for validation, 401/403 for credentials, 409 for a reused ID with different accepted data. Retry a 503 or an uncertain response using the original event ID and body. Check the database connection and grants first.</li>
 </ul>
+<h2 id="update-the-same-edition">Update the same edition</h2>
+<p><strong>Already on v1.0.2?</strong> Only the guides and checklists changed in v1.0.3. Open the new files whenever you need them. Your workflow and database can stay as they are.</p>
+<p><strong>Using v1.0.0 or v1.0.1?</strong> The workflow includes the n8n 3.0.0 setup fix introduced in v1.0.2. Keep all six Postgres nodes at version 2.8. Skip database initialization when updating the same edition.</p>
+<ol>
+<li><strong>Developer</strong> · Pause intake and hold reports for replay. Let active runs finish.</li>
+<li><strong>You and your database administrator</strong> · Back up the workflow and database and verify you can restore them. Keep the current database and webhook paths.</li>
+<li><strong>You</strong> · Import the new workflow as an unpublished copy. Restore your settings and credentials. Unpublish the old copy before publishing the new one. Verify both production URLs.</li>
+<li><strong>Developer</strong> · Resume intake and replay held reports with their original IDs and bodies.</li>
+</ol>
 <h2 id="work-the-queue">Work the queue</h2>
 <pre><code class="language-sql">SELECT * FROM wfn.inbox;
 SELECT * FROM wfn.incidents ORDER BY started DESC;
